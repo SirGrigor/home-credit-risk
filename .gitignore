@@ -3,10 +3,11 @@ data/raw/
 data/processed/*.csv
 data/processed/*.parquet
 
-# Model artifacts
+# Model artifacts (binary files, not code)
 *.pkl
 *.joblib
-models/
+*.cbm
+/models/
 
 # Python
 __pycache__/
@@ -18,6 +19,9 @@ build/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# CatBoost
+catboost_info/
 
 # IDE
 .idea/

@@ -1,0 +1,29 @@
+# Data (huge)
+data/
+notebooks/
+*.ipynb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+
+# Dev files
+*.md
+!README.md
+pyproject.toml
+uv.lock
+Dockerfile
+.dockerignore

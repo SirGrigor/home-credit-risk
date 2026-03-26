@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home Credit Risk Predictor</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        h1 { font-size: 1.8em; margin-bottom: 5px; }
+        .subtitle { color: #666; margin-bottom: 20px; }
+
+        /* Tabs */
+        .tabs { display: flex; gap: 0; margin-bottom: 20px; }
+        .tab { padding: 10px 24px; background: #e0e5ec; border: none; cursor: pointer; font-size: 14px; border-radius: 8px 8px 0 0; }
+        .tab.active { background: #fff; font-weight: 600; }
+
+        /* Sample table */
+        .panel { background: #fff; border-radius: 0 8px 8px 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: none; }
+        .panel.active { display: block; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { text-align: left; padding: 8px 10px; background: #f8f9fa; border-bottom: 2px solid #e0e5ec; font-weight: 600; }
+        td { padding: 8px 10px; border-bottom: 1px solid #eee; }
+        tr:hover { background: #f0f4ff; }
+        .checkbox-col { width: 40px; text-align: center; }
+        input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+
+        /* Badges */
+        .badge { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+        .badge-low { background: #d4edda; color: #155724; }
+        .badge-high { background: #f8d7da; color: #721c24; }
+        .badge-mid { background: #fff3cd; color: #856404; }
+        .badge-edge { background: #d6d8db; color: #383d41; }
+
+        /* Buttons */
+        .btn-row { margin: 15px 0; display: flex; gap: 10px; align-items: center; }
+        .btn { padding: 10px 20px; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; font-weight: 600; }
+        .btn-primary { background: #4361ee; color: #fff; }
+        .btn-primary:hover { background: #3a56d4; }
+        .btn-secondary { background: #e0e5ec; color: #333; }
+        .btn-secondary:hover { background: #d0d5dc; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .selected-count { color: #666; font-size: 13px; }
+
+        /* Results */
+        .results { margin-top: 20px; }
+        .result-card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-left: 4px solid #ccc; }
+        .result-card.approve { border-left-color: #28a745; }
+        .result-card.reject { border-left-color: #dc3545; }
+        .result-card.review { border-left-color: #ffc107; }
+        .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .result-prob { font-size: 1.4em; font-weight: 700; }
+        .result-decision { padding: 4px 12px; border-radius: 4px; font-weight: 600; font-size: 13px; }
+        .decision-approve { background: #d4edda; color: #155724; }
+        .decision-reject { background: #f8d7da; color: #721c24; }
+        .decision-review { background: #fff3cd; color: #856404; }
+
+        /* SHAP factors */
+        .factors { margin-top: 10px; }
+        .factor { display: flex; align-items: center; margin: 4px 0; font-size: 12px; }
+        .factor-bar { height: 14px; border-radius: 2px; margin-right: 8px; min-width: 3px; }
+        .factor-bar.positive { background: #dc3545; }
+        .factor-bar.negative { background: #28a745; }
+        .factor-name { color: #555; min-width: 200px; }
+        .factor-impact { font-weight: 600; min-width: 60px; }
+
+        /* Batch summary */
+        .batch-summary { display: flex; gap: 15px; padding: 15px; background: #f8f9fa; border-radius: 8px; margin-bottom: 15px; }
+        .summary-stat { text-align: center; }
+        .summary-stat .number { font-size: 1.5em; font-weight: 700; }
+        .summary-stat .label { font-size: 11px; color: #666; }
+
+        /* Custom form */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 4px; }
+        .form-group input, .form-group select { padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; }
+        .form-section { font-weight: 700; grid-column: 1 / -1; margin-top: 10px; padding-bottom: 5px; border-bottom: 1px solid #eee; color: #4361ee; }
+
+        /* Loading */
+        .loading { text-align: center; padding: 20px; color: #666; }
+        .spinner { display: inline-block; width: 20px; height: 20px; border: 3px solid #ddd; border-top-color: #4361ee; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Home Credit Risk Predictor</h1>
+        <p class="subtitle">Loan default prediction with explainable ML (LightGBM + SHAP)</p>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('samples')">Sample Data</button>
+            <button class="tab" onclick="switchTab('custom')">Custom Application</button>
+        </div>
+
+        <!-- SAMPLE DATA TAB -->
+        <div id="panel-samples" class="panel active">
+            <div class="btn-row">
+                <button class="btn btn-primary" onclick="predictSelected()" id="btn-predict">Predict Selected</button>
+                <button class="btn btn-secondary" onclick="predictBatch()" id="btn-batch">Predict All Checked (Batch)</button>
+                <button class="btn btn-secondary" onclick="selectAll()">Select All</button>
+                <button class="btn btn-secondary" onclick="deselectAll()">Deselect All</button>
+                <span class="selected-count" id="selected-count">0 selected</span>
+            </div>
+
+            <table id="sample-table">
+                <thead>
+                    <tr>
+                        <th class="checkbox-col"><input type="checkbox" onchange="toggleAll(this)"></th>
+                        <th>ID</th>
+                        <th>Description</th>
+                        <th>Category</th>
+                        <th>Income</th>
+                        <th>Credit</th>
+                        <th>EXT_2</th>
+                        <th>Expected</th>
+                    </tr>
+                </thead>
+                <tbody id="sample-tbody"></tbody>
+            </table>
+
+            <div id="results" class="results"></div>
+        </div>
+
+        <!-- CUSTOM APPLICATION TAB -->
+        <div id="panel-custom" class="panel">
+            <div class="form-grid">
+                <div class="form-section">Financial</div>
+                <div class="form-group">
+                    <label>Annual Income *</label>
+                    <input type="number" id="c_income" value="200000" min="1">
+                </div>
+                <div class="form-group">
+                    <label>Credit Amount *</label>
+                    <input type="number" id="c_credit" value="500000" min="1">
+                </div>
+                <div class="form-group">
+                    <label>Monthly Annuity</label>
+                    <input type="number" id="c_annuity" value="25000" min="0">
+                </div>
+                <div class="form-group">
+                    <label>Goods Price</label>
+                    <input type="number" id="c_goods" value="450000" min="0">
+                </div>
+
+                <div class="form-section">External Scores (0-1)</div>
+                <div class="form-group">
+                    <label>EXT_SOURCE_1</label>
+                    <input type="number" id="c_ext1" value="0.5" min="0" max="1" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>EXT_SOURCE_2</label>
+                    <input type="number" id="c_ext2" value="0.6" min="0" max="1" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>EXT_SOURCE_3</label>
+                    <input type="number" id="c_ext3" value="0.55" min="0" max="1" step="0.01">
+                </div>
+
+                <div class="form-section">Demographics</div>
+                <div class="form-group">
+                    <label>Age (years) *</label>
+                    <input type="number" id="c_age" value="35" min="18" max="100">
+                </div>
+                <div class="form-group">
+                    <label>Years Employed</label>
+                    <input type="number" id="c_employed" value="5" min="0" max="50">
+                </div>
+                <div class="form-group">
+                    <label>Children</label>
+                    <input type="number" id="c_children" value="1" min="0" max="20">
+                </div>
+                <div class="form-group">
+                    <label>Gender *</label>
+                    <select id="c_gender"><option value="M">Male</option><option value="F">Female</option></select>
+                </div>
+                <div class="form-group">
+                    <label>Education</label>
+                    <select id="c_education">
+                        <option value="Higher education">Higher education</option>
+                        <option value="Secondary / secondary special" selected>Secondary</option>
+                        <option value="Lower secondary">Lower secondary</option>
+                        <option value="Incomplete higher">Incomplete higher</option>
+                        <option value="Academic degree">Academic degree</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Family Status</label>
+                    <select id="c_family">
+                        <option value="Married" selected>Married</option>
+                        <option value="Single / not married">Single</option>
+                        <option value="Civil marriage">Civil marriage</option>
+                        <option value="Separated">Separated</option>
+                        <option value="Widow">Widow</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Owns Car</label>
+                    <select id="c_car"><option value="N">No</option><option value="Y">Yes</option></select>
+                </div>
+                <div class="form-group">
+                    <label>Owns Property</label>
+                    <select id="c_realty"><option value="Y" selected>Yes</option><option value="N">No</option></select>
+                </div>
+
+                <div class="form-section">Credit History (optional)</div>
+                <div class="form-group">
+                    <label>Bureau Loans</label>
+                    <input type="number" id="c_bureau_count" value="" min="0">
+                </div>
+                <div class="form-group">
+                    <label>Active Bureau Loans</label>
+                    <input type="number" id="c_bureau_active" value="" min="0">
+                </div>
+                <div class="form-group">
+                    <label>Overdue Bureau Loans</label>
+                    <input type="number" id="c_bureau_overdue" value="" min="0">
+                </div>
+                <div class="form-group">
+                    <label>Late Payment Ratio (0-1)</label>
+                    <input type="number" id="c_late_ratio" value="" min="0" max="1" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Avg Days Late</label>
+                    <input type="number" id="c_days_late" value="">
+                </div>
+            </div>
+
+            <div class="btn-row" style="margin-top: 20px;">
+                <button class="btn btn-primary" onclick="predictCustom()">Predict</button>
+            </div>
+
+            <div id="custom-results" class="results"></div>
+        </div>
+    </div>
+
+    <script>
+        const API = '';
+        let samples = [];
+
+        async function loadSamples() {
+            const resp = await fetch(`${API}/sample-data`);
+            samples = await resp.json();
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('sample-tbody');
+            tbody.innerHTML = samples.map((s, i) => {
+                const cat = s.id.split('-')[0];
+                const badgeClass = {low:'badge-low',high:'badge-high',mid:'badge-mid',edge:'badge-edge'}[cat];
+                const d = s.data;
+                return `<tr>
+                    <td class="checkbox-col"><input type="checkbox" data-idx="${i}" onchange="updateCount()"></td>
+                    <td><strong>${s.id}</strong></td>
+                    <td>${s.label}</td>
+                    <td><span class="badge ${badgeClass}">${cat.toUpperCase()}</span></td>
+                    <td>${(d.amt_income_total||0).toLocaleString()}</td>
+                    <td>${(d.amt_credit||0).toLocaleString()}</td>
+                    <td>${d.ext_source_2 ?? '—'}</td>
+                    <td>${s.expected}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function getChecked() {
+            return [...document.querySelectorAll('#sample-tbody input:checked')].map(c => parseInt(c.dataset.idx));
+        }
+
+        function updateCount() {
+            document.getElementById('selected-count').textContent = `${getChecked().length} selected`;
+        }
+
+        function selectAll() { document.querySelectorAll('#sample-tbody input').forEach(c => c.checked = true); updateCount(); }
+        function deselectAll() { document.querySelectorAll('#sample-tbody input').forEach(c => c.checked = false); updateCount(); }
+        function toggleAll(el) { document.querySelectorAll('#sample-tbody input').forEach(c => c.checked = el.checked); updateCount(); }
+
+        async function predictSelected() {
+            const checked = getChecked();
+            if (checked.length === 0) return alert('Select at least one applicant');
+            if (checked.length === 1) {
+                await predictSingle(checked[0]);
+            } else {
+                await predictBatchFromIndices(checked);
+            }
+        }
+
+        async function predictBatch() {
+            const checked = getChecked();
+            if (checked.length === 0) return alert('Select at least one applicant');
+            await predictBatchFromIndices(checked);
+        }
+
+        async function predictSingle(idx) {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div> Predicting...</div>';
+
+            const resp = await fetch(`${API}/predict`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(samples[idx].data),
+            });
+
+            if (!resp.ok) {
+                const err = await resp.json();
+                resultsDiv.innerHTML = `<div class="result-card reject"><strong>Error:</strong> ${JSON.stringify(err.detail)}</div>`;
+                return;
+            }
+
+            const result = await resp.json();
+            resultsDiv.innerHTML = renderResult(samples[idx], result);
+        }
+
+        async function predictBatchFromIndices(indices) {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div> Predicting batch...</div>';
+
+            const applications = indices.map(i => samples[i].data);
+            const resp = await fetch(`${API}/predict/batch`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({applications}),
+            });
+
+            if (!resp.ok) {
+                const err = await resp.json();
+                resultsDiv.innerHTML = `<div class="result-card reject"><strong>Error:</strong> ${JSON.stringify(err.detail)}</div>`;
+                return;
+            }
+
+            const data = await resp.json();
+            let html = renderBatchSummary(data.summary);
+            data.predictions.forEach((result, i) => {
+                html += renderResult(samples[indices[i]], result);
+            });
+            resultsDiv.innerHTML = html;
+        }
+
+        function renderBatchSummary(s) {
+            return `<div class="batch-summary">
+                <div class="summary-stat"><div class="number">${s.total}</div><div class="label">Total</div></div>
+                <div class="summary-stat"><div class="number" style="color:#28a745">${s.auto_approve}</div><div class="label">Auto-Approve</div></div>
+                <div class="summary-stat"><div class="number" style="color:#ffc107">${s.manual_review}</div><div class="label">Manual Review</div></div>
+                <div class="summary-stat"><div class="number" style="color:#dc3545">${s.auto_reject}</div><div class="label">Auto-Reject</div></div>
+                <div class="summary-stat"><div class="number">${(s.avg_probability * 100).toFixed(1)}%</div><div class="label">Avg Probability</div></div>
+            </div>`;
+        }
+
+        function renderResult(sample, result) {
+            const cls = result.decision === 'AUTO-APPROVE' ? 'approve' : result.decision === 'AUTO-REJECT' ? 'reject' : 'review';
+            const dcls = result.decision === 'AUTO-APPROVE' ? 'decision-approve' : result.decision === 'AUTO-REJECT' ? 'decision-reject' : 'decision-review';
+            const maxImpact = Math.max(...result.top_factors.map(f => Math.abs(f.impact)), 0.01);
+
+            return `<div class="result-card ${cls}">
+                <div class="result-header">
+                    <div>
+                        <strong>${sample.id}</strong> — ${sample.label}
+                        <div class="result-prob">${(result.probability * 100).toFixed(1)}% default probability</div>
+                    </div>
+                    <span class="result-decision ${dcls}">${result.decision}</span>
+                </div>
+                <div class="factors">
+                    <strong style="font-size:12px">Top Risk Factors:</strong>
+                    ${result.top_factors.slice(0, 7).map(f => {
+                        const width = Math.abs(f.impact) / maxImpact * 100;
+                        const cls = f.impact > 0 ? 'positive' : 'negative';
+                        return `<div class="factor">
+                            <span class="factor-name">${f.feature}</span>
+                            <div class="factor-bar ${cls}" style="width:${width}px"></div>
+                            <span class="factor-impact">${f.impact > 0 ? '+' : ''}${f.impact.toFixed(4)}</span>
+                            <span style="color:#888;font-size:11px;margin-left:8px">${f.direction}</span>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>`;
+        }
+
+        async function predictCustom() {
+            const resultsDiv = document.getElementById('custom-results');
+            resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div> Predicting...</div>';
+
+            const val = id => { const v = document.getElementById(id).value; return v === '' ? null : Number(v); };
+            const str = id => document.getElementById(id).value;
+
+            const payload = {
+                amt_income_total: val('c_income'),
+                amt_credit: val('c_credit'),
+                amt_annuity: val('c_annuity'),
+                amt_goods_price: val('c_goods'),
+                ext_source_1: val('c_ext1'),
+                ext_source_2: val('c_ext2'),
+                ext_source_3: val('c_ext3'),
+                days_birth: -(val('c_age') || 30) * 365.25,
+                days_employed: val('c_employed') ? -(val('c_employed') * 365.25) : null,
+                cnt_children: val('c_children') || 0,
+                code_gender: str('c_gender'),
+                name_education_type: str('c_education'),
+                name_family_status: str('c_family'),
+                flag_own_car: str('c_car'),
+                flag_own_realty: str('c_realty'),
+                bureau_loan_count: val('c_bureau_count'),
+                bureau_active_count: val('c_bureau_active'),
+                bureau_overdue_count: val('c_bureau_overdue'),
+                inst_late_ratio: val('c_late_ratio'),
+                inst_days_late_mean: val('c_days_late'),
+            };
+
+            const resp = await fetch(`${API}/predict`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload),
+            });
+
+            if (!resp.ok) {
+                const err = await resp.json();
+                resultsDiv.innerHTML = `<div class="result-card reject"><strong>Validation Error:</strong><pre>${JSON.stringify(err.detail, null, 2)}</pre></div>`;
+                return;
+            }
+
+            const result = await resp.json();
+            resultsDiv.innerHTML = renderResult({id: 'custom', label: 'Custom Application'}, result);
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(`panel-${tab}`).classList.add('active');
+        }
+
+        loadSamples();
+    </script>
+</body>
+</html>
